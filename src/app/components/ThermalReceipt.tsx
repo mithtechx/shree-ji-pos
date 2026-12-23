@@ -1,8 +1,8 @@
-
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { AppSettings, DEFAULT_APP_SETTINGS, fetchAppSettings } from "../lib/settings";
 
 interface ReceiptItem {
   product_name: string;
@@ -21,6 +21,7 @@ interface ThermalReceiptProps {
   subtotal: number;
   discountValue: number;
   grandTotal: number;
+  settingsOverride?: AppSettings;
 }
 
 export default function ThermalReceipt({
@@ -28,70 +29,95 @@ export default function ThermalReceipt({
   date,
   customerName = "Cash Customer",
   customerMobile = "",
-  salesmanName = "Rahul",
+  salesmanName = "",
   paymentMode = "Cash",
   items,
   subtotal,
   discountValue,
   grandTotal,
+  settingsOverride,
 }: ThermalReceiptProps) {
-  // UPI payment QR code
-  const upiString = `upi://pay?pa=paytm.s1kcjt4@pty&pn=SHREE%20JI%20COLLECTION&am=${grandTotal.toFixed(
-    2
-  )}&cu=INR`;
+  const [settings, setSettings] = useState<AppSettings>(settingsOverride || DEFAULT_APP_SETTINGS);
+
+  useEffect(() => {
+    if (settingsOverride) {
+      setSettings(settingsOverride);
+      return;
+    }
+    fetchAppSettings().then(setSettings);
+  }, [settingsOverride]);
+
+  const upiString = `upi://pay?pa=${encodeURIComponent(
+    settings.receipt_upi_id
+  )}&pn=${encodeURIComponent(
+    settings.receipt_upi_name
+  )}&am=${grandTotal.toFixed(2)}&cu=INR`;
+
+  const isBoldModern = settings.receipt_theme === "bold-modern";
+  const isCompact = settings.receipt_theme === "compact-minimal";
 
   return (
-    <div className="bg-white text-black p-4 font-mono text-sm max-w-[80mm] mx-auto border border-dashed border-gray-400">
-      <div className="text-center mb-3">
-        <p className="text-xs font-bold">
-          || श्री रेणुका माता प्रसन्न ||
-        </p>
+    <div
+      className={`bg-white text-black mx-auto ${
+        isCompact ? "p-2 text-xs max-w-[76mm]" : "p-4 text-sm max-w-[80mm]"
+      } ${
+        isBoldModern
+          ? "font-sans border-2 border-black"
+          : "font-mono border border-dashed border-gray-400"
+      }`}
+    >
+      <div
+        className={`text-center mb-3 ${
+          isBoldModern ? "bg-black text-white p-2 -mx-2 -mt-2 mb-3" : ""
+        }`}
+      >
+        {settings.receipt_blessing && (
+          <p className="text-[11px] font-bold">{settings.receipt_blessing}</p>
+        )}
 
-        <h1 className="text-xl font-bold tracking-wide uppercase my-1">
-          SHREE JI COLLECTION
+        <h1 className={`${isCompact ? "text-lg" : "text-xl"} font-bold tracking-wide uppercase my-1`}>
+          {settings.receipt_store_name}
         </h1>
 
-        <p className="text-xs">Garment Clothing Shop</p>
-        <p className="text-xs">
-          ----------------------------------------
-        </p>
+        {settings.receipt_subtitle && (
+          <p className="text-xs">{settings.receipt_subtitle}</p>
+        )}
+
+        {!isBoldModern && (
+          <p className="text-xs">----------------------------------------</p>
+        )}
       </div>
 
       <div className="mb-3 space-y-0.5 text-xs">
         <div>
           <strong>Invoice:</strong> #{invoiceNumber}
         </div>
-
         <div>
           <strong>Date:</strong> {date}
         </div>
-
         <div>
           <strong>Customer:</strong> {customerName}
         </div>
-
         {customerMobile && (
           <div>
             <strong>Mobile:</strong> {customerMobile}
           </div>
         )}
-
-        <div>
-          <strong>Salesman:</strong> {salesmanName}
-        </div>
-
+        {salesmanName && (
+          <div>
+            <strong>Salesman:</strong> {salesmanName}
+          </div>
+        )}
         <div>
           <strong>Payment Mode:</strong> {paymentMode}
         </div>
       </div>
 
-      <p className="text-xs text-center">
-        ----------------------------------------
-      </p>
+      <p className="text-xs text-center">----------------------------------------</p>
 
       <table className="w-full text-xs my-2 border-collapse">
         <thead>
-          <tr className="border-b border-dashed border-black">
+          <tr className={isBoldModern ? "border-b-2 border-black" : "border-b border-dashed border-black"}>
             <th className="text-left py-1">Item</th>
             <th className="text-center py-1">Qty</th>
             <th className="text-right py-1">Price</th>
@@ -101,33 +127,17 @@ export default function ThermalReceipt({
 
         <tbody>
           {items.map((item, index) => (
-            <tr
-              key={index}
-              className="border-b border-dotted border-gray-200"
-            >
-              <td className="py-1 max-w-[120px] truncate">
-                {item.product_name}
-              </td>
-
-              <td className="text-center py-1">
-                {item.quantity}
-              </td>
-
-              <td className="text-right py-1">
-                ₹{item.price.toFixed(2)}
-              </td>
-
-              <td className="text-right py-1">
-                ₹{(item.quantity * item.price).toFixed(2)}
-              </td>
+            <tr key={index} className="border-b border-dotted border-gray-200">
+              <td className="py-1 max-w-[120px] truncate">{item.product_name}</td>
+              <td className="text-center py-1">{item.quantity}</td>
+              <td className="text-right py-1">₹{item.price.toFixed(2)}</td>
+              <td className="text-right py-1">₹{(item.quantity * item.price).toFixed(2)}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <p className="text-xs text-center">
-        ----------------------------------------
-      </p>
+      <p className="text-xs text-center">----------------------------------------</p>
 
       <div className="space-y-1 text-xs px-1">
         <div className="flex justify-between">
@@ -142,43 +152,37 @@ export default function ThermalReceipt({
           </div>
         )}
 
-        <div className="flex justify-between text-sm font-bold border-t border-dashed border-black pt-1 mt-1">
+        <div
+          className={`flex justify-between text-sm font-bold pt-1 mt-1 ${
+            isBoldModern ? "border-t-2 border-black" : "border-t border-dashed border-black"
+          }`}
+        >
           <span>GRAND TOTAL:</span>
           <span>₹{grandTotal.toFixed(2)}</span>
         </div>
       </div>
 
-      <p className="text-xs text-center my-3">
-        ----------------------------------------
-      </p>
+      <p className="text-xs text-center my-3">----------------------------------------</p>
 
-      {/* UPI QR Printing Block */}
       <div className="flex flex-col items-center justify-center my-4">
         <p className="text-[10px] font-bold mb-1 uppercase tracking-tight">
           Scan to Pay with Any UPI App
         </p>
 
         <div className="p-1.5 bg-white border border-black rounded">
-          <QRCodeSVG
-            value={upiString}
-            size={130}
-            level="M"
-          />
+          <QRCodeSVG value={upiString} size={isCompact ? 110 : 130} level="M" />
         </div>
 
-        <p className="text-xs font-bold mt-2">
-          AMOUNT: ₹{grandTotal.toFixed(2)}
-        </p>
+        <p className="text-xs font-bold mt-2">AMOUNT: ₹{grandTotal.toFixed(2)}</p>
       </div>
 
       <div className="text-center text-[11px] mt-4 space-y-0.5">
-        <p className="font-semibold">
-          Thank You for Your Visit!
-        </p>
-
-        <p className="text-[9px] text-gray-500">
-          Software by MithTechX
-        </p>
+        {settings.receipt_footer && (
+          <p className="font-semibold">{settings.receipt_footer}</p>
+        )}
+        {settings.receipt_attribution && (
+          <p className="text-[9px] text-gray-500">{settings.receipt_attribution}</p>
+        )}
       </div>
     </div>
   );
