@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchActiveStaff, FALLBACK_STAFF } from '../lib/settings';
 import { UserCheck, Filter, Calculator, Award, IndianRupee, Receipt, Percent } from 'lucide-react';
 
 interface BillRecord {
@@ -15,10 +16,9 @@ interface BillRecord {
   created_at: string;
 }
 
-const SALESMEN_LIST = ['Rahul', 'Akash', 'Pavan', 'Junaid', 'Sales 5'];
-
 export default function SalesmanCommissionPage() {
   const [bills, setBills] = useState<BillRecord[]>([]);
+  const [salesmenList, setSalesmenList] = useState<string[]>(FALLBACK_STAFF);
   const [loading, setLoading] = useState(true);
 
   // Filter States
@@ -33,6 +33,10 @@ export default function SalesmanCommissionPage() {
   // Commission Calculator States
   const [commissionPercent, setCommissionPercent] = useState<number>(2); // Default 2%
   const [customPercentInput, setCustomPercentInput] = useState<string>('2');
+
+  useEffect(() => {
+    fetchActiveStaff().then((list) => setSalesmenList(list.map((s) => s.name)));
+  }, []);
 
   useEffect(() => {
     fetchBills();
@@ -177,7 +181,7 @@ export default function SalesmanCommissionPage() {
             className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-violet-500 font-bold"
           >
             <option value="ALL">All Salesmen Combined</option>
-            {SALESMEN_LIST.map((name) => (
+            {salesmenList.map((name) => (
               <option key={name} value={name}>{name}</option>
             ))}
           </select>
