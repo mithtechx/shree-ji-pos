@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="midnight-violet"] {
+  --app-bg: #f1f5f9;
+  --app-fg: #0f172a;
+  --sidebar-bg: #111625;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #64748b;
+  --accent-bg: #7c3aed;
+  --accent-hover: #6d28d9;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+[data-theme="slate-emerald"] {
+  --app-bg: #ecfdf5;
+  --app-fg: #064e3b;
+  --sidebar-bg: #0f172a;
+  --sidebar-border: #1e293b;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #64748b;
+  --accent-bg: #059669;
+  --accent-hover: #047857;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+[data-theme="ocean-blue"] {
+  --app-bg: #eff6ff;
+  --app-fg: #1e3a8a;
+  --sidebar-bg: #0c192c;
+  --sidebar-border: #1e3a5f;
+  --sidebar-text: #cbd5e1;
+  --sidebar-muted: #64748b;
+  --accent-bg: #2563eb;
+  --accent-hover: #1d4ed8;
+}
+
+[data-theme="light-clean"] {
+  --app-bg: #f8fafc;
+  --app-fg: #0f172a;
+  --sidebar-bg: #ffffff;
+  --sidebar-border: #e2e8f0;
+  --sidebar-text: #334155;
+  --sidebar-muted: #94a3b8;
+  --accent-bg: #7c3aed;
+  --accent-hover: #6d28d9;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--app-bg);
+  color: var(--app-fg);
   font-family: Arial, Helvetica, sans-serif;
 }

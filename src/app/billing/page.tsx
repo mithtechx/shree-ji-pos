@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchActiveStaff, FALLBACK_STAFF } from '../lib/settings';
 import ThermalReceipt from '../components/ThermalReceipt';
 import { Trash2, Search, Smartphone, User, UserCheck, Barcode, Layers, Printer, Wallet, CreditCard } from 'lucide-react';
 
@@ -13,14 +14,13 @@ interface CartItem {
   barcode: string;
 }
 
-const SALESMEN = ['Rahul', 'Akash', 'Pavan', 'Junaid', 'Sales 5'];
-
 export default function StandaloneBilling() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [customerName, setCustomerName] = useState('Cash Customer');
   const [customerMobile, setCustomerMobile] = useState('');
   const [salesmanName, setSalesmanName] = useState('');
+  const [salesmenList, setSalesmenList] = useState<string[]>(FALLBACK_STAFF);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [customDiscount, setCustomDiscount] = useState<number>(0);
   const [paymentMode, setPaymentMode] = useState<'Cash' | 'Online'>('Cash');
@@ -28,6 +28,10 @@ export default function StandaloneBilling() {
   const [invoiceCounter, setInvoiceCounter] = useState(2001);
 
   const barcodeRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetchActiveStaff().then((list) => setSalesmenList(list.map((s) => s.name)));
+  }, []);
 
   useEffect(() => {
     if (barcodeRef.current) barcodeRef.current.focus();
@@ -187,7 +191,7 @@ export default function StandaloneBilling() {
                 className="w-full px-3 py-2 border rounded-lg bg-slate-50 font-medium text-sm text-black focus:outline-none focus:ring-2 focus:ring-violet-600"
               >
                 <option value="">-- Select Salesman --</option>
-                {SALESMEN.map((s) => (
+                {salesmenList.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
