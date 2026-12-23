@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchActiveStaff, FALLBACK_STAFF } from '../lib/settings';
 import ThermalReceipt from '../components/ThermalReceipt';
 import { History, Search, Printer, Eye, X, UserCheck, CreditCard, Wallet, Trash2 } from 'lucide-react';
 
@@ -18,10 +19,9 @@ interface BillRecord {
   created_at: string;
 }
 
-const SALESMEN_LIST = ['Rahul', 'Akash', 'Pavan', 'Junaid', 'Sales 5'];
-
 export default function BillHistoryLog() {
   const [bills, setBills] = useState<BillRecord[]>([]);
+  const [salesmenList, setSalesmenList] = useState<string[]>(FALLBACK_STAFF);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBill, setSelectedBill] = useState<BillRecord | null>(null);
   const [billItems, setBillItems] = useState<any[]>([]);
@@ -37,6 +37,7 @@ export default function BillHistoryLog() {
 
   useEffect(() => {
     fetchBillHistory();
+    fetchActiveStaff().then((list) => setSalesmenList(list.map((s) => s.name)));
   }, []);
 
   // Update Salesman directly in database & state
@@ -190,7 +191,7 @@ export default function BillHistoryLog() {
                           className="bg-transparent text-slate-800 text-[11px] font-bold focus:outline-none cursor-pointer pr-1"
                         >
                           <option value="">-- Select Salesman --</option>
-                          {SALESMEN_LIST.map((name) => (
+                          {salesmenList.map((name) => (
                             <option key={name} value={name}>
                               {name}
                             </option>
