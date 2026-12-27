@@ -6,7 +6,6 @@ import {
   AppSettings,
   AppThemeKey,
   DEFAULT_APP_SETTINGS,
-  ReceiptThemeKey,
   StaffMember,
   fetchAllStaff,
   fetchAppSettings,
@@ -22,6 +21,7 @@ import {
   CheckCircle2,
   Power,
   Settings,
+  Lock,
 } from "lucide-react";
 
 const APP_THEMES: { key: AppThemeKey; label: string; swatch: string }[] = [
@@ -32,12 +32,12 @@ const APP_THEMES: { key: AppThemeKey; label: string; swatch: string }[] = [
 ];
 
 const RECEIPT_THEMES = [
-  { id: 'classic-thermal', label: 'Classic Thermal', desc: 'Standard dashed mono receipt' },
-  { id: 'bold-modern', label: 'Bold Modern', desc: 'Dark header banner & crisp borders' },
-  { id: 'compact-minimal', label: 'Compact Minimal', desc: 'Tighter spacing to save paper roll' },
-  { id: 'boutique-cursive', label: 'Boutique Cursive', desc: 'Stylish handwritten script font' },
-  { id: 'elegant-serif', label: 'Elegant Serif', desc: 'Classic showroom typography' },
-  { id: 'boxed-invoice', label: 'Boxed Invoice', desc: 'Full grid borders for clear reading' },
+  { key: "classic-thermal", label: "Classic Thermal", desc: "Standard dashed mono receipt" },
+  { key: "bold-modern", label: "Bold Modern", desc: "Dark header banner & crisp borders" },
+  { key: "compact-minimal", label: "Compact Minimal", desc: "Tighter spacing to save paper roll" },
+  { key: "boutique-cursive", label: "Boutique Cursive", desc: "Stylish handwritten script font" },
+  { key: "elegant-serif", label: "Elegant Serif", desc: "Classic showroom typography" },
+  { key: "boxed-invoice", label: "Boxed Invoice", desc: "Full grid borders for clear reading" },
 ];
 
 export default function SettingsPage() {
@@ -69,6 +69,7 @@ export default function SettingsPage() {
         .from("app_settings")
         .upsert({
           ...settings,
+          receipt_attribution: "Software by MithTechX",
           id: 1,
           updated_at: new Date().toISOString(),
         });
@@ -195,7 +196,12 @@ export default function SettingsPage() {
               <button
                 key={rt.key}
                 type="button"
-                onClick={() => setSettings((prev) => ({ ...prev, receipt_theme: rt.key }))}
+                onClick={() =>
+                  setSettings((prev) => ({
+                    ...prev,
+                    receipt_theme: rt.key as AppSettings["receipt_theme"],
+                  }))
+                }
                 className={`p-3 rounded-xl border text-left transition ${
                   settings.receipt_theme === rt.key
                     ? "border-violet-600 bg-violet-50 ring-2 ring-violet-200"
@@ -210,7 +216,9 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Top Blessing Line</label>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                Top Blessing Line
+              </label>
               <input
                 type="text"
                 value={settings.receipt_blessing}
@@ -220,7 +228,9 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Store Name</label>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                Store Name
+              </label>
               <input
                 type="text"
                 value={settings.receipt_store_name}
@@ -230,7 +240,9 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Subtitle / Address</label>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                Subtitle / Address
+              </label>
               <input
                 type="text"
                 value={settings.receipt_subtitle}
@@ -240,7 +252,9 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">UPI ID (for QR)</label>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                UPI ID (for QR)
+              </label>
               <input
                 type="text"
                 value={settings.receipt_upi_id}
@@ -250,7 +264,9 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Footer Message</label>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                Footer Message
+              </label>
               <input
                 type="text"
                 value={settings.receipt_footer}
@@ -260,12 +276,15 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Attribution Line</label>
+              <label className="block text-xs font-bold text-slate-500 uppercase mb-1 flex items-center gap-1">
+                Attribution Line <Lock className="w-3 h-3 text-slate-400" />
+              </label>
               <input
                 type="text"
-                value={settings.receipt_attribution}
-                onChange={(e) => setSettings((prev) => ({ ...prev, receipt_attribution: e.target.value }))}
-                className="w-full px-3 py-2 border rounded-lg bg-slate-50 text-sm text-black"
+                value="Software by MithTechX"
+                disabled
+                readOnly
+                className="w-full px-3 py-2 border rounded-lg bg-slate-100 text-sm text-slate-500 font-semibold cursor-not-allowed"
               />
             </div>
           </div>
@@ -340,7 +359,11 @@ export default function SettingsPage() {
                 className="flex items-center justify-between p-3.5 bg-white hover:bg-slate-50"
               >
                 <div>
-                  <p className={`text-sm font-bold ${m.is_active ? "text-slate-900" : "text-slate-400 line-through"}`}>
+                  <p
+                    className={`text-sm font-bold ${
+                      m.is_active ? "text-slate-900" : "text-slate-400 line-through"
+                    }`}
+                  >
                     {m.name}
                   </p>
                   <p className="text-[11px] text-slate-500">{m.role}</p>
