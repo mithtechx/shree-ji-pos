@@ -15,6 +15,8 @@ import {
   Award,
   MessageSquare,
   Settings,
+  BookOpen,
+
 } from 'lucide-react';
 import { fetchAppSettings } from './lib/settings';
 import './globals.css';
