@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { Wallet, Save, Trash2, MinusCircle, Calendar, CreditCard, IndianRupee } from 'lucide-react';
+import { Wallet, Save, Trash2, MinusCircle, Calendar, CreditCard, BookOpen } from 'lucide-react';
 
 interface GallaLog {
   id: string;
@@ -22,16 +22,16 @@ interface GallaLog {
 export default function GallaPage() {
   const [salesCashToday, setSalesCashToday] = useState<number>(0);
   const [salesOnlineToday, setSalesOnlineToday] = useState<number>(0);
+  const [salesCreditToday, setSalesCreditToday] = useState<number>(0);
   const [expensesCashToday, setExpensesCashToday] = useState<number>(0);
   const [expensesOnlineToday, setExpensesOnlineToday] = useState<number>(0);
-  
+
   const [extraExpenses, setExtraExpenses] = useState<string>('0');
   const [notes, setNotes] = useState<string>('');
   const [logs, setLogs] = useState<GallaLog[]>([]);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   useEffect(() => {
-    // 1. Run automatic midnight back-saver check on load (Guarantees no duplicates)
     autoSaveYesterdayGallaIfNeeded();
     fetchTodayData();
     fetchGallaHistory();
@@ -44,37 +44,39 @@ export default function GallaPage() {
       yesterday.setDate(yesterday.getDate() - 1);
       const yStr = yesterday.toISOString().split('T')[0];
 
-      // Check if yesterday's log already exists to avoid duplicates
       const { data: existingLog } = await supabase
         .from('galla_logs')
         .select('id')
         .eq('date', yStr)
         .maybeSingle();
 
-      if (existingLog) return; 
+      if (existingLog) return;
 
       const dayStart = `${yStr}T00:00:00.000Z`;
       const dayEnd = `${yStr}T23:59:59.999Z`;
 
-      // Fetch yesterday's bills
       const { data: billsData } = await supabase
         .from('bills')
-        .select('grand_total, payment_mode')
+        .select('grand_total, payment_mode, amount_paid, balance_due')
         .gte('created_at', dayStart)
         .lte('created_at', dayEnd);
 
       let yCashSales = 0;
       let yOnlineSales = 0;
       billsData?.forEach((b) => {
+        const mode = (b.payment_mode || '').toLowerCase();
         const amt = Number(b.grand_total) || 0;
-        if ((b.payment_mode || '').toLowerCase() === 'online' || (b.payment_mode || '').toLowerCase() === 'upi') {
+        const paid = Number(b.amount_paid || 0);
+
+        if (mode === 'credit') {
+          if (paid > 0) yCashSales += paid;
+        } else if (mode === 'online' || mode === 'upi') {
           yOnlineSales += amt;
         } else {
           yCashSales += amt;
         }
       });
 
-      // Fetch yesterday's expenses
       const { data: expData } = await supabase
         .from('expenses')
         .select('amount, payment_method')
@@ -96,7 +98,6 @@ export default function GallaPage() {
       const totalExp = yCashExp + yOnlineExp;
       const netCash = yCashSales - yCashExp;
 
-      // Insert yesterday's record automatically
       await supabase.from('galla_logs').insert([
         {
           date: yStr,
@@ -111,7 +112,7 @@ export default function GallaPage() {
           notes: 'Auto-saved at midnight',
         },
       ]);
-      
+
       fetchGallaHistory();
     } catch (err) {
       console.error("Auto midnight galla background save error:", err);
@@ -123,28 +124,37 @@ export default function GallaPage() {
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).toISOString();
     const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString();
 
-    // 1. Fetch Sales (Cash vs Online) from 'bills'
+    // 1. Fetch Sales (Cash vs Online vs Credit) from 'bills'
     const { data: billsData, error: billsError } = await supabase
       .from('bills')
-      .select('grand_total, payment_mode')
+      .select('grand_total, payment_mode, amount_paid, balance_due')
       .gte('created_at', startOfDay)
       .lte('created_at', endOfDay);
 
     if (!billsError && billsData) {
       let cashTotal = 0;
       let onlineTotal = 0;
+      let creditTotal = 0;
 
       billsData.forEach((b) => {
+        const mode = (b.payment_mode || '').toLowerCase();
         const amt = Number(b.grand_total) || 0;
-        if ((b.payment_mode || '').toLowerCase() === 'online' || (b.payment_mode || '').toLowerCase() === 'upi') {
+        const paid = Number(b.amount_paid || 0);
+        const due = typeof b.balance_due === 'number' ? b.balance_due : Math.max(0, amt - paid);
+
+        if (mode === 'credit') {
+          creditTotal += due;
+          if (paid > 0) cashTotal += paid;
+        } else if (mode === 'online' || mode === 'upi') {
           onlineTotal += amt;
         } else {
-          cashTotal += amt; // Default Cash
+          cashTotal += amt;
         }
       });
 
       setSalesCashToday(cashTotal);
       setSalesOnlineToday(onlineTotal);
+      setSalesCreditToday(creditTotal);
     }
 
     // 2. Fetch Expenses (Cash vs Online) from 'expenses'
@@ -186,8 +196,7 @@ export default function GallaPage() {
   const totalSalesToday = salesCashToday + salesOnlineToday;
   const totalExpensesToday = expensesCashToday + expensesOnlineToday;
   const extraAmt = parseFloat(extraExpenses) || 0;
-  
-  // Total overall balance vs Net physical cash in drawer
+
   const netInGallaCash = salesCashToday - expensesCashToday - extraAmt;
   const netOnlineTotal = salesOnlineToday - expensesOnlineToday;
   const grandTotalReconciled = totalSalesToday - totalExpensesToday - extraAmt;
@@ -246,7 +255,7 @@ export default function GallaPage() {
       </div>
 
       {/* Overview Metric Boxes */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 shadow">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Total Store Collection</span>
           <h2 className="text-3xl font-black text-emerald-400">₹{grandTotalReconciled.toFixed(2)}</h2>
@@ -255,11 +264,11 @@ export default function GallaPage() {
 
         <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-2xl">
           <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block mb-1 flex items-center gap-1">
-            <Wallet className="w-4 h-4 text-emerald-600" /> Physical Cash In Galla Drawer
+            <Wallet className="w-4 h-4 text-emerald-600" /> Physical Cash In Galla
           </span>
           <h2 className="text-2xl font-black text-emerald-700">₹{netInGallaCash.toFixed(2)}</h2>
           <div className="mt-2 text-xs font-semibold text-emerald-900 space-y-0.5">
-            <div>Sales: +₹{salesCashToday.toFixed(2)}</div>
+            <div>Cash Sales: +₹{salesCashToday.toFixed(2)}</div>
             <div>Logged Exp: -₹{expensesCashToday.toFixed(2)}</div>
             {extraAmt > 0 && <div>Extra Unlogged: -₹{extraAmt.toFixed(2)}</div>}
           </div>
@@ -267,13 +276,23 @@ export default function GallaPage() {
 
         <div className="bg-violet-50 border border-violet-200 p-5 rounded-2xl">
           <span className="text-xs font-bold text-violet-800 uppercase tracking-wider block mb-1 flex items-center gap-1">
-            <CreditCard className="w-4 h-4 text-violet-600" /> Net Online / UPI Collection
+            <CreditCard className="w-4 h-4 text-violet-600" /> Net Online / UPI
           </span>
           <h2 className="text-2xl font-black text-violet-700">₹{netOnlineTotal.toFixed(2)}</h2>
           <div className="mt-2 text-xs font-semibold text-violet-900 space-y-0.5">
             <div>Online Sales: +₹{salesOnlineToday.toFixed(2)}</div>
             <div>Online Exp: -₹{expensesOnlineToday.toFixed(2)}</div>
           </div>
+        </div>
+
+        <div className="bg-amber-50 border border-amber-200 p-5 rounded-2xl">
+          <span className="text-xs font-bold text-amber-800 uppercase tracking-wider block mb-1 flex items-center gap-1">
+            <BookOpen className="w-4 h-4 text-amber-600" /> Credit Pending (Today)
+          </span>
+          <h2 className="text-2xl font-black text-amber-700">₹{salesCreditToday.toFixed(2)}</h2>
+          <p className="mt-2 text-[11px] font-semibold text-amber-900">
+            Excluded from cash drawer until paid
+          </p>
         </div>
       </div>
 
