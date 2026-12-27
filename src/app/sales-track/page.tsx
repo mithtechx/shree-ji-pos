@@ -2,13 +2,16 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
-import { TrendingUp, Receipt, IndianRupee, Filter, BarChart3, LineChart } from 'lucide-react';
+import { TrendingUp, Receipt, IndianRupee, Filter, BarChart3, LineChart, BookOpen } from 'lucide-react';
 
 interface Bill {
   id: string;
   customer_name: string;
   customer_mobile: string | null;
   salesman_name: string;
+  payment_mode?: string;
+  amount_paid?: number;
+  balance_due?: number;
   created_at: string;
   grand_total: number;
 }
@@ -24,7 +27,7 @@ export default function SalesTrackPage() {
   const [allBillsForAnalytics, setAllBillsForAnalytics] = useState<Bill[]>([]);
   const [filterType, setFilterType] = useState<'today' | 'week' | 'month' | 'year' | 'custom'>('today');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
-  const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7)); // YYYY-MM
+  const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -86,6 +89,7 @@ export default function SalesTrackPage() {
 
   const totalBills = bills.length;
   const totalSalesAmount = bills.reduce((sum, bill) => sum + (Number(bill.grand_total) || 0), 0);
+  const totalPendingCredit = bills.reduce((sum, bill) => sum + (Number(bill.balance_due) || 0), 0);
 
   // Line Chart Dynamic Grouping Data
   const lineChartData = useMemo(() => {
@@ -219,7 +223,7 @@ export default function SalesTrackPage() {
       </div>
 
       {/* SUMMARY CARDS BOXES */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <div className="bg-slate-800 border border-slate-700 p-6 rounded-2xl flex items-center justify-between shadow-lg">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Total Bills Generated</p>
@@ -232,11 +236,21 @@ export default function SalesTrackPage() {
 
         <div className="bg-slate-800 border border-slate-700 p-6 rounded-2xl flex items-center justify-between shadow-lg">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Filtered Revenue Collected</p>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Filtered Bill Volume</p>
             <h2 className="text-3xl font-black text-emerald-400">₹{totalSalesAmount.toFixed(2)}</h2>
           </div>
           <div className="p-4 bg-emerald-600/20 text-emerald-400 rounded-2xl border border-emerald-500/30">
             <IndianRupee className="w-8 h-8" />
+          </div>
+        </div>
+
+        <div className="bg-slate-800 border border-amber-700/50 p-6 rounded-2xl flex items-center justify-between shadow-lg">
+          <div>
+            <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">Pending Credit Due</p>
+            <h2 className="text-3xl font-black text-amber-400">₹{totalPendingCredit.toFixed(2)}</h2>
+          </div>
+          <div className="p-4 bg-amber-600/20 text-amber-400 rounded-2xl border border-amber-500/30">
+            <BookOpen className="w-8 h-8" />
           </div>
         </div>
       </div>
@@ -354,6 +368,7 @@ export default function SalesTrackPage() {
               <th className="p-4">Customer Name</th>
               <th className="p-4">Mobile</th>
               <th className="p-4">Salesman</th>
+              <th className="p-4">Mode</th>
               <th className="p-4">Date</th>
               <th className="p-4 text-right">Amount</th>
             </tr>
@@ -361,26 +376,49 @@ export default function SalesTrackPage() {
           <tbody className="divide-y divide-slate-700/60 font-medium text-slate-200">
             {loading ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-400">Loading sales records...</td>
+                <td colSpan={6} className="py-8 text-center text-slate-400">Loading sales records...</td>
               </tr>
             ) : bills.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-400">No bill records found for selected period.</td>
+                <td colSpan={6} className="py-8 text-center text-slate-400">No bill records found for selected period.</td>
               </tr>
             ) : (
-              bills.map((bill) => (
-                <tr key={bill.id} className="hover:bg-slate-700/30 transition">
-                  <td className="p-4 font-bold text-white">{bill.customer_name}</td>
-                  <td className="p-4 text-slate-400">{bill.customer_mobile || 'N/A'}</td>
-                  <td className="p-4">
-                    <span className="px-2.5 py-1 bg-violet-900/40 text-violet-300 border border-violet-700/50 rounded-md text-xs">
-                      {bill.salesman_name || 'Rahul'}
-                    </span>
-                  </td>
-                  <td className="p-4 text-slate-400">{new Date(bill.created_at).toLocaleDateString('en-IN')}</td>
-                  <td className="p-4 text-right font-black text-emerald-400">₹{Number(bill.grand_total).toFixed(2)}</td>
-                </tr>
-              ))
+              bills.map((bill) => {
+                const mode = (bill.payment_mode || 'Cash').toLowerCase();
+                const isCredit = mode === 'credit';
+                const isOnline = mode === 'online' || mode === 'upi';
+                const due = Number(bill.balance_due || 0);
+
+                return (
+                  <tr key={bill.id} className="hover:bg-slate-700/30 transition">
+                    <td className="p-4 font-bold text-white">{bill.customer_name}</td>
+                    <td className="p-4 text-slate-400">{bill.customer_mobile || 'N/A'}</td>
+                    <td className="p-4">
+                      <span className="px-2.5 py-1 bg-violet-900/40 text-violet-300 border border-violet-700/50 rounded-md text-xs">
+                        {bill.salesman_name || 'Rahul'}
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase border ${
+                        isCredit
+                          ? 'bg-amber-900/40 text-amber-300 border-amber-700/50'
+                          : isOnline
+                          ? 'bg-violet-900/40 text-violet-300 border-violet-700/50'
+                          : 'bg-emerald-900/40 text-emerald-300 border-emerald-700/50'
+                      }`}>
+                        {bill.payment_mode || 'Cash'}
+                      </span>
+                    </td>
+                    <td className="p-4 text-slate-400">{new Date(bill.created_at).toLocaleDateString('en-IN')}</td>
+                    <td className="p-4 text-right">
+                      <p className="font-black text-emerald-400">₹{Number(bill.grand_total).toFixed(2)}</p>
+                      {due > 0 && (
+                        <p className="text-[11px] font-bold text-amber-400">Due: ₹{due.toFixed(2)}</p>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
