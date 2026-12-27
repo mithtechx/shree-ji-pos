@@ -31,10 +31,13 @@ const APP_THEMES: { key: AppThemeKey; label: string; swatch: string }[] = [
   { key: "light-clean", label: "Light Clean", swatch: "bg-slate-200 border border-slate-400" },
 ];
 
-const RECEIPT_THEMES: { key: ReceiptThemeKey; label: string; desc: string }[] = [
-  { key: "classic", label: "Classic Thermal", desc: "Standard dashed mono receipt" },
-  { key: "bold-modern", label: "Bold Modern", desc: "Dark header banner & crisp borders" },
-  { key: "compact-minimal", label: "Compact Minimal", desc: "Tighter spacing to save paper roll" },
+const RECEIPT_THEMES = [
+  { id: 'classic-thermal', label: 'Classic Thermal', desc: 'Standard dashed mono receipt' },
+  { id: 'bold-modern', label: 'Bold Modern', desc: 'Dark header banner & crisp borders' },
+  { id: 'compact-minimal', label: 'Compact Minimal', desc: 'Tighter spacing to save paper roll' },
+  { id: 'boutique-cursive', label: 'Boutique Cursive', desc: 'Stylish handwritten script font' },
+  { id: 'elegant-serif', label: 'Elegant Serif', desc: 'Classic showroom typography' },
+  { id: 'boxed-invoice', label: 'Boxed Invoice', desc: 'Full grid borders for clear reading' },
 ];
 
 export default function SettingsPage() {
