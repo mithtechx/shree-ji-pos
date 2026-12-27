@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchActiveStaff, FALLBACK_STAFF } from '../lib/settings';
 import ThermalReceipt from '../components/ThermalReceipt';
-import { History, Search, Printer, Eye, X, UserCheck, CreditCard, Wallet, Trash2 } from 'lucide-react';
+import { History, Search, Printer, Eye, X, UserCheck, CreditCard, Wallet, Trash2, BookOpen } from 'lucide-react';
 
 interface BillRecord {
   id: string;
@@ -13,6 +13,9 @@ interface BillRecord {
   customer_mobile: string;
   salesman_name?: string;
   payment_mode?: string;
+  amount_paid?: number;
+  balance_due?: number;
+  payment_status?: string;
   subtotal: number;
   discount_value: number;
   grand_total: number;
@@ -64,20 +67,38 @@ export default function BillHistoryLog() {
 
   // Update Payment Mode directly in database & state
   const handlePaymentModeChange = async (billId: string, newMode: string) => {
+    const targetBill = bills.find(b => b.id === billId);
+    const total = Number(targetBill?.grand_total || 0);
+    const isSwitchingToCredit = newMode.toLowerCase() === 'credit';
+
+    const updatePayload = isSwitchingToCredit
+      ? {
+          payment_mode: 'Credit',
+          amount_paid: 0,
+          balance_due: total,
+          payment_status: 'Unpaid',
+        }
+      : {
+          payment_mode: newMode,
+          amount_paid: total,
+          balance_due: 0,
+          payment_status: 'Paid',
+        };
+
     try {
       const { error } = await supabase
         .from('bills')
-        .update({ payment_mode: newMode })
+        .update(updatePayload)
         .eq('id', billId);
 
       if (error) throw error;
 
       setBills(prev =>
-        prev.map(b => (b.id === billId ? { ...b, payment_mode: newMode } : b))
+        prev.map(b => (b.id === billId ? { ...b, ...updatePayload } : b))
       );
 
       if (selectedBill && selectedBill.id === billId) {
-        setSelectedBill(prev => prev ? { ...prev, payment_mode: newMode } : null);
+        setSelectedBill(prev => prev ? { ...prev, ...updatePayload } : null);
       }
     } catch (err: any) {
       alert("Failed to update payment mode: " + err.message);
@@ -131,7 +152,7 @@ export default function BillHistoryLog() {
     <div className="space-y-6">
       <div className="flex justify-between items-center print:hidden">
         <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
-          <History className="text-violet-600 w-5 h-5"/> Customer Bill Ledger History
+          <History className="text-violet-600 w-5 h-5" /> Customer Bill Ledger History
         </h2>
       </div>
 
@@ -158,7 +179,7 @@ export default function BillHistoryLog() {
               <th className="p-3">Payment Mode</th>
               <th className="p-3">Date</th>
               <th className="p-3 text-right">Total Discount</th>
-              <th className="p-3 text-right">Paid Amount</th>
+              <th className="p-3 text-right">Bill / Due</th>
               <th className="p-3 text-center">Actions</th>
             </tr>
           </thead>
@@ -171,7 +192,10 @@ export default function BillHistoryLog() {
               </tr>
             ) : (
               filteredBills.map(b => {
-                const isOnline = (b.payment_mode || 'Cash').toLowerCase() === 'online' || (b.payment_mode || '').toLowerCase() === 'upi';
+                const mode = (b.payment_mode || 'Cash').toLowerCase();
+                const isOnline = mode === 'online' || mode === 'upi';
+                const isCredit = mode === 'credit';
+                const balanceDue = Number(b.balance_due || 0);
 
                 return (
                   <tr key={b.id} className="hover:bg-slate-50">
@@ -184,7 +208,7 @@ export default function BillHistoryLog() {
                     {/* EDITABLE SALESMAN DROPDOWN */}
                     <td className="p-3">
                       <div className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2 py-1 rounded-lg transition">
-                        <UserCheck className="w-3.5 h-3.5 text-violet-600 shrink-0"/>
+                        <UserCheck className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                         <select
                           value={b.salesman_name || ''}
                           onChange={(e) => handleSalesmanChange(b.id, e.target.value)}
@@ -203,41 +227,57 @@ export default function BillHistoryLog() {
                     {/* EDITABLE PAYMENT MODE DROPDOWN */}
                     <td className="p-3">
                       <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border transition ${
-                        isOnline
+                        isCredit
+                          ? 'bg-amber-50 border-amber-300 text-amber-700'
+                          : isOnline
                           ? 'bg-violet-50 border-violet-200 text-violet-700'
                           : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                       }`}>
-                        {isOnline ? <CreditCard className="w-3.5 h-3.5 shrink-0" /> : <Wallet className="w-3.5 h-3.5 shrink-0" />}
+                        {isCredit ? (
+                          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                        ) : isOnline ? (
+                          <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <Wallet className="w-3.5 h-3.5 shrink-0" />
+                        )}
                         <select
-                          value={b.payment_mode || 'Cash'}
+                          value={isCredit ? 'Credit' : isOnline ? 'Online' : 'Cash'}
                           onChange={(e) => handlePaymentModeChange(b.id, e.target.value)}
                           className="bg-transparent font-bold text-[11px] uppercase focus:outline-none cursor-pointer"
                         >
                           <option value="Cash" className="bg-white text-black">Cash</option>
                           <option value="Online" className="bg-white text-black">Online</option>
+                          <option value="Credit" className="bg-white text-black">Credit</option>
                         </select>
                       </div>
                     </td>
 
                     <td className="p-3 text-slate-500">{new Date(b.created_at).toLocaleDateString('en-IN')}</td>
                     <td className="p-3 text-right text-red-500">₹{Number(b.discount_value || 0).toFixed(2)}</td>
-                    <td className="p-3 text-right font-black text-slate-900">₹{Number(b.grand_total).toFixed(2)}</td>
-                    
+                    <td className="p-3 text-right">
+                      <p className="font-black text-slate-900">₹{Number(b.grand_total).toFixed(2)}</p>
+                      {balanceDue > 0 && (
+                        <p className="text-[10px] font-bold text-amber-600">
+                          Due: ₹{balanceDue.toFixed(2)}
+                        </p>
+                      )}
+                    </td>
+
                     {/* ACTIONS COLUMN: VIEW & DELETE */}
                     <td className="p-3 text-center space-x-1">
-                      <button 
-                        onClick={() => handleViewBillDetails(b)} 
+                      <button
+                        onClick={() => handleViewBillDetails(b)}
                         className="p-1.5 bg-slate-100 hover:bg-violet-100 hover:text-violet-700 rounded-lg text-slate-600 transition inline-flex items-center"
                         title="View & Print Receipt"
                       >
-                        <Eye className="w-3.5 h-3.5"/>
+                        <Eye className="w-3.5 h-3.5" />
                       </button>
-                      <button 
-                        onClick={() => handleDeleteBill(b.id, b.invoice_number)} 
+                      <button
+                        onClick={() => handleDeleteBill(b.id, b.invoice_number)}
                         className="p-1.5 bg-slate-100 hover:bg-red-100 hover:text-red-600 rounded-lg text-slate-600 transition inline-flex items-center"
                         title="Delete Bill"
                       >
-                        <Trash2 className="w-3.5 h-3.5"/>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>
                   </tr>
@@ -254,7 +294,7 @@ export default function BillHistoryLog() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto print:shadow-none print:p-0 print:max-h-full">
 
             <button onClick={() => setSelectedBill(null)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 print:hidden">
-              <X className="w-5 h-5"/>
+              <X className="w-5 h-5" />
             </button>
 
             <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider mb-4 print:hidden">Invoice Receipt Preview</h3>
@@ -268,7 +308,9 @@ export default function BillHistoryLog() {
                 customerMobile={selectedBill.customer_mobile}
                 salesmanName={selectedBill.salesman_name || ''}
                 paymentMode={selectedBill.payment_mode || 'Cash'}
-                items={billItems.length > 0 ? billItems : [{product_name: "Loading items...", quantity: 1, price: selectedBill.grand_total}]}
+                amountPaid={selectedBill.amount_paid}
+                balanceDue={selectedBill.balance_due}
+                items={billItems.length > 0 ? billItems : [{ product_name: "Loading items...", quantity: 1, price: selectedBill.grand_total }]}
                 subtotal={selectedBill.subtotal}
                 discountValue={selectedBill.discount_value}
                 grandTotal={selectedBill.grand_total}
@@ -276,7 +318,7 @@ export default function BillHistoryLog() {
             </div>
 
             <button onClick={handleInstantReprint} className="w-full py-2.5 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl transition tracking-wider flex items-center justify-center gap-2 print:hidden">
-              <Printer className="w-4 h-4"/> REPRINT HISTORIC BILL RECEIPT
+              <Printer className="w-4 h-4" /> REPRINT HISTORIC BILL RECEIPT
             </button>
           </div>
         </div>
