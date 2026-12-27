@@ -83,16 +83,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     router.push('/');
   };
 
-  const menuItems = [
-    { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-    { name: 'Billing', path: '/billing', icon: ShoppingBag },
-    { name: 'Bill History', path: '/history', icon: History },
-    { name: 'Sales Track', path: '/sales-track', icon: TrendingUp },
-    { name: 'Galla', path: '/galla', icon: Wallet },
-    { name: 'Expenses', path: '/expenses', icon: Receipt },
-    { name: 'Commission', path: '/commission', icon: Award },
-    { name: 'Broadcast', path: '/broadcast', icon: MessageSquare },
-  ];
+ const menuItems = [
+  { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+  { name: 'Billing', path: '/billing', icon: ShoppingBag },
+  { name: 'Bill History', path: '/history', icon: History },
+  { name: 'Sales Track', path: '/sales-track', icon: TrendingUp },
+  { name: 'Galla', path: '/galla', icon: Wallet },
+  { name: 'Expenses', path: '/expenses', icon: Receipt },
+  { name: 'Credits', path: '/credits', icon: BookOpen },
+  { name: 'Commission', path: '/commission', icon: Award },
+  { name: 'Broadcast', path: '/broadcast', icon: MessageSquare },
+];
 
   const isLightSidebar = appTheme === 'light-clean';
 
