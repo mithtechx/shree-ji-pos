@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import {
   Receipt,
@@ -12,6 +12,8 @@ import {
   Pause,
   Play,
   Clock,
+  Search,
+  ArrowUpDown,
 } from 'lucide-react';
 
 interface Expense {
@@ -51,6 +53,12 @@ export default function ExpensesPage() {
   const [autoCategory, setAutoCategory] = useState('Store Expense');
   const [autoPaymentMethod, setAutoPaymentMethod] = useState<'Cash' | 'Online'>('Cash');
   const [autoLoading, setAutoLoading] = useState(false);
+
+  // Search, Filter & Sort State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterCategory, setFilterCategory] = useState('All');
+  const [filterPayment, setFilterPayment] = useState<'All' | 'Cash' | 'Online'>('All');
+  const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc'>('date_desc');
 
   useEffect(() => {
     fetchExpenses();
@@ -162,7 +170,45 @@ export default function ExpensesPage() {
     }
   };
 
+  // Filtered & Sorted Expenses
+  const filteredExpenses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return expenses
+      .filter((exp) => {
+        const matchesSearch =
+          !q ||
+          exp.title.toLowerCase().includes(q) ||
+          exp.category.toLowerCase().includes(q) ||
+          (exp.payment_method || 'Cash').toLowerCase().includes(q) ||
+          new Date(exp.created_at).toLocaleDateString('en-IN').includes(q);
+
+        const matchesCategory = filterCategory === 'All' || exp.category === filterCategory;
+        const matchesPayment =
+          filterPayment === 'All' || (exp.payment_method || 'Cash') === filterPayment;
+
+        return matchesSearch && matchesCategory && matchesPayment;
+      })
+      .sort((a, b) => {
+        switch (sortBy) {
+          case 'date_asc':
+            return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+          case 'amount_desc':
+            return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+          case 'amount_asc':
+            return (Number(a.amount) || 0) - (Number(b.amount) || 0);
+          case 'date_desc':
+          default:
+            return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        }
+      });
+  }, [expenses, searchQuery, filterCategory, filterPayment, sortBy]);
+
   const totalExpenseAmount = expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
+  const filteredTotalAmount = filteredExpenses.reduce(
+    (sum, exp) => sum + (Number(exp.amount) || 0),
+    0
+  );
   const totalDailyAutoAmount = recurringExpenses
     .filter((rec) => rec.is_active)
     .reduce((sum, rec) => sum + (Number(rec.amount) || 0), 0);
@@ -437,6 +483,76 @@ export default function ExpensesPage() {
         </button>
       </form>
 
+      {/* Search, Filter & Sort Bar */}
+      <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search by reason, category, mode, or date..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
+          >
+            <option value="All">All Categories</option>
+            <option value="Store Expense">Store Expense</option>
+            <option value="Staff Refreshment">Staff Refreshment</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Rent & Utility">Rent & Utility</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <select
+            value={filterPayment}
+            onChange={(e) => setFilterPayment(e.target.value as 'All' | 'Cash' | 'Online')}
+            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
+          >
+            <option value="All">All Modes</option>
+            <option value="Cash">Cash</option>
+            <option value="Online">Online</option>
+          </select>
+
+          <div className="relative flex items-center">
+            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(
+                  e.target.value as 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc'
+                )
+              }
+              className="bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-500"
+            >
+              <option value="date_desc">Newest First</option>
+              <option value="date_asc">Oldest First</option>
+              <option value="amount_desc">Amount: High to Low</option>
+              <option value="amount_asc">Amount: Low to High</option>
+            </select>
+          </div>
+        </div>
+
+        {(searchQuery || filterCategory !== 'All' || filterPayment !== 'All') && (
+          <div className="w-full flex items-center justify-between text-xs text-slate-400 border-t border-slate-700 pt-2.5">
+            <span>
+              Showing <strong className="text-white">{filteredExpenses.length}</strong> of{' '}
+              {expenses.length} expenses
+            </span>
+            <span>
+              Filtered Total:{' '}
+              <strong className="text-red-400">₹{filteredTotalAmount.toFixed(2)}</strong>
+            </span>
+          </div>
+        )}
+      </div>
+
       {/* Expenses Table */}
       <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
         <table className="w-full text-left text-sm">
@@ -451,14 +567,16 @@ export default function ExpensesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/60 font-medium text-slate-200">
-            {expenses.length === 0 ? (
+            {filteredExpenses.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-slate-400">
-                  No logged expenses found.
+                  {expenses.length === 0
+                    ? 'No logged expenses found.'
+                    : 'No expenses match your search or filter.'}
                 </td>
               </tr>
             ) : (
-              expenses.map((exp) => (
+              filteredExpenses.map((exp) => (
                 <tr key={exp.id} className="hover:bg-slate-700/30 transition">
                   <td className="p-4 font-bold text-white">{exp.title}</td>
                   <td className="p-4 text-slate-400">{exp.category}</td>
